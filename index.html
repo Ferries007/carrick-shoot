@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Carrick Shoot">
+<title>Carrick Castle Shoot</title>
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --bg2: #1a1a1a;
+    --bg3: #242424;
+    --gold: #c9a84c;
+    --gold-dim: #8a6f2e;
+    --text: #f0f0f0;
+    --text2: #999;
+    --text3: #666;
+    --border: #2e2e2e;
+    --success: #4caf7a;
+    --warn: #e8a838;
+    --danger: #e05555;
+    --info: #5b9de8;
+    --r: 10px;
+    --rs: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); font-family: -apple-system, 'SF Pro Text', sans-serif; min-height: 100vh; }
+
+  /* ── MAIN APP ── */
+
+  /* VIEW TOGGLE */
+  .view-toggle {
+    display: flex; background: var(--bg2); border-bottom: 0.5px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .view-btn {
+    flex: 1; padding: 12px; font-size: 13px; font-weight: 500; color: var(--text2);
+    background: transparent; border: none; cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .view-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  /* ── PHONE VIEW ── */
+  #phone-view { padding: 16px; }
+
+  .pv-header { margin-bottom: 16px; }
+  .pv-header h1 { font-size: 18px; font-weight: 600; }
+  .pv-header p { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+  .clock-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .clock-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--r); padding: 12px; }
+  .clock-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .clock-val { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+  .clock-val.warn { color: var(--warn); }
+  .clock-val.danger { color: var(--danger); }
+  .clock-val.ok { color: var(--success); }
+
+  .progress-wrap { height: 3px; background: var(--bg3); border-radius: 2px; margin-bottom: 16px; }
+  .progress-fill { height: 100%; background: var(--gold); border-radius: 2px; transition: width 1s linear; }
+
+  .notify-bar {
+    background: #2a1f0a; border: 0.5px solid var(--warn); border-radius: var(--r);
+    padding: 10px 12px; margin-bottom: 14px; font-size: 13px; color: var(--warn);
+    display: none; align-items: center; gap: 8px; line-height: 1.4;
+  }
+  .notify-bar.show { display: flex; }
+
+  .phase-card {
+    background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--r);
+    margin-bottom: 10px; overflow: hidden; transition: opacity 0.3s;
+  }
+  .phase-card.active { border-color: var(--gold); }
+  .phase-card.done { opacity: 1; }
+
+  .phase-header {
+    display: flex; align-items: center; gap: 10px; padding: 13px 14px; cursor: pointer;
+  }
+  .phase-num {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--bg3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; color: var(--text2); flex-shrink: 0;
+  }
+  .phase-num.active { background: rgba(201,168,76,0.2); color: var(--gold); }
+  .phase-num.done { background: rgba(76,175,122,0.2); color: var(--success); }
+
+  .phase-title-block { flex: 1; min-width: 0; }
+  .phase-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .phase-time { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .phase-cd { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text2); }
+  .phase-cd.active { color: var(--gold); }
+  .phase-cd.overrun { color: var(--danger); }
+
+  .phase-chevron { font-size: 18px; color: var(--text3); transition: transform 0.2s; flex-shrink: 0; }
+  .phase-chevron.open { transform: rotate(180deg); }
+
+  .phase-body { padding: 0 14px 14px; display: none; }
+  .phase-body.open { display: block; }
+
+  .phase-note {
+    font-size: 12px; color: #bbb; background: var(--bg3);
+    border-radius: var(--rs); padding: 9px 11px; margin-bottom: 10px;
+    border-left: 2px solid var(--gold-dim); line-height: 1.5;
+  }
+
+  .building-block {
+    background: var(--bg3); border-radius: var(--rs); padding: 11px 12px; margin-bottom: 8px;
+  }
+  .building-name {
+    font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 7px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .tag {
+    font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .tag-photo { background: rgba(91,157,232,0.15); color: var(--info); }
+  .tag-video { background: rgba(232,168,56,0.15); color: var(--warn); }
+  .tag-matterport { background: rgba(76,175,122,0.15); color: var(--success); }
+  .tag-drone { background: rgba(224,85,85,0.15); color: var(--danger); }
+
+  .checklist { list-style: none; }
+  .checklist li {
+    display: flex; align-items: flex-start; gap: 10px;
+    font-size: 13px; color: var(--text); padding: 5px 0;
+    cursor: pointer; line-height: 1.4; border-bottom: 0.5px solid var(--border);
+    min-height: 36px;
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li.checked { color: var(--text2); }
+  .checklist li.checked span.task-text { text-decoration: line-through; }
+  .check-box {
+    width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--border);
+    flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .checklist li.checked .check-box {
+    background: var(--success); border-color: var(--success);
+  }
+  .checkmark { display: none; width: 12px; height: 9px; }
+  .checkmark path { stroke: #0d0d0d; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .checklist li.checked .checkmark { display: block; }
+
+  .mark-btn {
+    width: 100%; margin-top: 10px; padding: 10px;
+    background: transparent; border: 0.5px solid var(--border);
+    border-radius: var(--rs); font-size: 13px; color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .mark-btn:active { opacity: 0.7; }
+  .mark-btn.complete { border-color: var(--success); color: var(--success); }
+
+  .sync-badge {
+    position: fixed; bottom: 16px; right: 16px;
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: 20px; padding: 6px 12px; font-size: 12px; color: var(--text3);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
+  .sync-dot.syncing { background: var(--warn); }
+  .sync-dot.ok { background: var(--success); }
+
+  /* ── WATCH VIEW ── */
+  #watch-view {
+    display: none; background: #000; color: #fff;
+    flex-direction: column; padding: 12px 14px 24px;
+  }
+  #watch-view.active-view { display: flex; }
+
+  .wv-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .wv-topbar-title { font-size: 13px; font-weight: 600; color: #fff; }
+  .wv-topbar-time { font-size: 13px; color: #666; font-variant-numeric: tabular-nums; }
+
+  .wv-hero {
+    background: #111; border-radius: 12px; padding: 14px;
+    margin-bottom: 10px; border: 0.5px solid #222;
+  }
+  .wv-hero-top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .wv-hero-left { flex: 1; min-width: 0; }
+  .wv-badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--gold); background: rgba(201,168,76,0.12); border-radius: 4px;
+    padding: 2px 7px; display: inline-block; margin-bottom: 6px;
+  }
+  .wv-badge.done-badge { color: var(--success); background: rgba(76,175,122,0.12); }
+  .wv-badge.pre-badge { color: #888; background: #1a1a1a; }
+  .wv-hero-name { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.2; }
+  .wv-hero-time { font-size: 12px; color: #666; margin-top: 3px; }
+  .wv-hero-cd {
+    font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #fff; line-height: 1; text-align: right; letter-spacing: -1px;
+  }
+  .wv-hero-cd.warn { color: var(--warn); }
+  .wv-hero-cd.danger { color: var(--danger); }
+  .wv-hero-cd.ok { color: var(--success); }
+  .wv-hero-cd-label { font-size: 10px; color: #555; text-align: right; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+  .wv-prog-bar-wrap { height: 4px; background: #222; border-radius: 2px; overflow: hidden; }
+  .wv-prog-bar-fill { height: 100%; background: var(--gold); border-radius: 2px; transition: width 1s linear; }
+
+  .wv-stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .wv-stat { background: #111; border-radius: 8px; padding: 10px 8px; border: 0.5px solid #222; text-align: center; }
+  .wv-stat-val { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+  .wv-stat-val.gold { color: var(--gold); }
+  .wv-stat-val.green { color: var(--success); }
+  .wv-stat-lbl { font-size: 10px; color: #555; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .wv-section-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #555; margin-bottom: 7px; margin-top: 4px;
+  }
+
+  .wv-schedule { margin-bottom: 10px; }
+  .wv-sched-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 7px; margin-bottom: 4px;
+    background: #0d0d0d;
+  }
+  .wv-sched-row.wv-active-row { background: #1a1500; border: 0.5px solid #3a2e00; }
+  .wv-sched-row.wv-done-row { opacity: 0.5; }
+  .wv-sched-dot { width: 7px; height: 7px; border-radius: 50%; background: #333; flex-shrink: 0; }
+  .wv-sched-dot.active { background: var(--gold); }
+  .wv-sched-dot.done { background: var(--success); }
+  .wv-sched-name { flex: 1; font-size: 12px; color: #ccc; font-weight: 500; }
+  .wv-sched-row.wv-active-row .wv-sched-name { color: #fff; }
+  .wv-sched-t { font-size: 11px; color: #555; font-variant-numeric: tabular-nums; }
+
+  .wv-tasks { list-style: none; margin-bottom: 10px; }
+  .wv-task {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; background: #111; border-radius: 8px; margin-bottom: 5px;
+    cursor: pointer; min-height: 42px; border: 0.5px solid #1e1e1e;
+  }
+  .wv-task.checked { opacity: 0.45; }
+  .wv-task.checked .wv-task-text { text-decoration: line-through; }
+  .wv-check {
+    width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #333;
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .wv-task.checked .wv-check { background: var(--success); border-color: var(--success); }
+  .wv-task-text { font-size: 12px; color: #ccc; line-height: 1.3; }
+  .wv-task-building { font-size: 10px; color: #555; margin-top: 1px; }
+
+  .wv-next-card {
+    background: #0d0d0d; border: 0.5px solid #222; border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .wv-next-label { font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
+  .wv-next-name { font-size: 13px; color: #aaa; font-weight: 500; }
+  .wv-next-time { font-size: 12px; color: #555; text-align: right; }
+
+  .wv-sync { font-size: 11px; color: #444; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- MAIN APP -->
+<div id="main-app">
+  <div class="view-toggle">
+    <button class="view-btn active" onclick="switchView('phone')" id="btn-phone">📱 Full Guide</button>
+    <button class="view-btn" onclick="switchView('watch')" id="btn-watch">⌚ Watch View</button>
+  </div>
+
+  <!-- PHONE VIEW -->
+  <div id="phone-view">
+    <div style="padding:16px">
+      <div class="pv-header">
+        <h1>Carrick Castle Estate</h1>
+        <p>Wed 27 May · 9:00am – 5:00pm · <span id="live-clock">--:--</span></p>
+      </div>
+
+      <div class="clock-row">
+        <div class="clock-card">
+          <div class="clock-label">Phase time left</div>
+          <div class="clock-val" id="phase-remain">--:--</div>
+        </div>
+        <div class="clock-card">
+          <div class="clock-label">Day remaining</div>
+          <div class="clock-val" id="day-remain">--:--</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-fill" id="day-progress" style="width:0%"></div>
+      </div>
+
+      <div class="notify-bar" id="notify-bar">
+        ⚠️ <span id="notify-msg"></span>
+      </div>
+
+      <div id="phases-container"></div>
+    </div>
+  </div>
+
+  <!-- WATCH VIEW -->
+  <div id="watch-view">
+    <div class="wv-topbar">
+      <span class="wv-topbar-title">Carrick Castle</span>
+      <span class="wv-topbar-time" id="wv-clock">--:--</span>
+    </div>
+
+    <div class="wv-hero">
+      <div class="wv-hero-top">
+        <div class="wv-hero-left">
+          <div class="wv-badge" id="wv-badge">Current phase</div>
+          <div class="wv-hero-name" id="wv-phase-name">--</div>
+          <div class="wv-hero-time" id="wv-phase-time">--</div>
+        </div>
+        <div>
+          <div class="wv-hero-cd" id="wv-cd">--:--</div>
+          <div class="wv-hero-cd-label" id="wv-cd-label">remaining</div>
+        </div>
+      </div>
+      <div class="wv-prog-bar-wrap">
+        <div class="wv-prog-bar-fill" id="wv-phase-prog" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="wv-stats-row">
+      <div class="wv-stat">
+        <div class="wv-stat-val gold" id="wv-stat-done">0</div>
+        <div class="wv-stat-lbl">Tasks done</div>
+      </div>
+      <div class="wv-stat">
+        <div class="wv-stat-val" id="wv-stat-left">0</div>
+        <div class="wv-stat-lbl">Remaining</div>
+      </div>
+      <div class="wv-stat">
+        <div class="wv-stat-val green" id="wv-stat-phases">0/5</div>
+        <div class="wv-stat-lbl">Phases</div>
+      </div>
+    </div>
+
+    <div class="wv-section-label">Schedule</div>
+    <div class="wv-schedule" id="wv-schedule"></div>
+
+    <div class="wv-section-label">Active tasks</div>
+    <ul class="wv-tasks" id="wv-tasks"></ul>
+
+    <div class="wv-next-card" id="wv-next-card">
+      <div>
+        <div class="wv-next-label">Up next</div>
+        <div class="wv-next-name" id="wv-next-name">--</div>
+      </div>
+      <div class="wv-next-time" id="wv-next-time">--</div>
+    </div>
+
+    <div class="wv-sync" id="wv-sync">Syncing...</div>
+  </div>
+</div>
+
+<div class="sync-badge" id="sync-badge" style="display:none">
+  <div class="sync-dot" id="sync-dot"></div>
+  <span id="sync-label">Synced</span>
+</div>
+
+<script>
+const PHASES = [
+  {
+    id:0, label:"Drone + exterior video", time:"9:00 – 11:00", start:[9,0], end:[11,0],
+    note:"Get drone up immediately on arrival — morning wind is calmest. Grab drone stills simultaneously.",
+    buildings:[{
+      name:"Full estate (Premium Video)", tags:["drone","video"],
+      tasks:["Wide landscape / loch / mountain overview","Shot up private drive to The Lodge","The Lodge orbit + pond, solar array, gardens","The Annex exterior video pass","The Barn exterior video pass","Whisperwood exterior video pass","Cuilimuich exterior video pass","Drone stills — all buildings"]
+    }]
+  },
+  {
+    id:1, label:"Exterior ground photos", time:"11:00 – 12:00", start:[11,0], end:[12,0],
+    note:"All 5 buildings need external photography. ~10 min each. Drone stills cover aerials.",
+    buildings:[
+      {name:"The Lodge (6 bed)", tags:["photo"], tasks:["Front elevation","Rear elevation","Pond + gardens","Solar array"]},
+      {name:"The Annex (3 bed)", tags:["photo"], tasks:["All aspects","Contextual setting shots"]},
+      {name:"The Barn", tags:["photo"], tasks:["Exterior front","Surrounding grounds"]},
+      {name:"Whisperwood (6 bed)", tags:["photo"], tasks:["All aspects","Contextual shots"]},
+      {name:"Cuilimuich (6 bed)", tags:["photo"], tasks:["All aspects","Contextual shots"]}
+    ]
+  },
+  {
+    id:2, label:"Lunch", time:"12:00 – 12:30", start:[12,0], end:[12,30],
+    note:"30 min. Check cards, review footage, confirm all exteriors captured.",
+    buildings:[]
+  },
+  {
+    id:3, label:"Internal video + photos", time:"12:30 – 3:30", start:[12,30], end:[15,30],
+    note:"Video then photos in each building before moving on. Weather irrelevant indoors.",
+    buildings:[
+      {name:"The Lodge (6 bed)", tags:["video","photo"], tasks:["Internal video walkthrough","All bedrooms ×6","Living / dining / kitchen","Bathrooms + feature spaces"]},
+      {name:"The Annex (3 bed)", tags:["video","photo"], tasks:["Internal video walkthrough","All bedrooms ×3","Living areas + bathrooms"]},
+      {name:"The Barn", tags:["video","photo"], tasks:["Internal video — wedding / catering space","Full internal photography","Feature details"]},
+      {name:"Whisperwood (6 bed)", tags:["photo"], tasks:["All bedrooms ×6","Living areas","Bathrooms + feature spaces"]},
+      {name:"Cuilimuich (6 bed)", tags:["photo"], tasks:["All bedrooms ×6","Living areas","Bathrooms + feature spaces"]}
+    ]
+  },
+  {
+    id:4, label:"Matterport scans", time:"3:30 – 5:00", start:[15,30], end:[17,0],
+    note:"Light-independent — save for last. Start scan then pack/review while it runs.",
+    buildings:[
+      {name:"The Lodge (6 bed)", tags:["matterport"], tasks:["Full scan all rooms","Confirm floorplan coverage"]},
+      {name:"The Annex (3 bed)", tags:["matterport"], tasks:["Full scan all rooms","Confirm floorplan coverage"]},
+      {name:"The Barn", tags:["matterport"], tasks:["Full scan — venue + catering area","Confirm floorplan coverage"]},
+      {name:"Whisperwood (6 bed)", tags:["matterport"], tasks:["Full scan all rooms","Confirm floorplan coverage"]},
+      {name:"Cuilimuich (6 bed)", tags:["matterport"], tasks:["Full scan all rooms","Confirm floorplan coverage"]}
+    ]
+  }
+];
+
+const TAG_HTML = {
+  photo:'<span class="tag tag-photo">Photos</span>',
+  video:'<span class="tag tag-video">Video</span>',
+  matterport:'<span class="tag tag-matterport">Matterport</span>',
+  drone:'<span class="tag tag-drone">Drone</span>'
+};
+
+
+let state = { c: {}, p: {} };
+let phaseOpen = {0:true};
+let syncTimeout = null;
+let currentView = 'phone';
+let lastSyncTime = 0;
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function toMins(h,m){ return h*60+m; }
+function toSecs(h,m){ return (h*60+m)*60; }
+
+function fmtCountdown(s){
+  if(s<0){ let a=Math.abs(s); return '-'+pad(Math.floor(a/3600))+':'+pad(Math.floor((a%3600)/60))+':'+pad(a%60); }
+  let h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  if(h>0) return pad(h)+':'+pad(m)+':'+pad(sec);
+  return pad(m)+':'+pad(sec);
+}
+
+function getCurrentPhaseIdx(nowMins){
+  for(let i=0;i<PHASES.length;i++){
+    if(nowMins>=toMins(...PHASES[i].start)&&nowMins<toMins(...PHASES[i].end)) return i;
+  }
+  if(nowMins<toMins(...PHASES[0].start)) return -1;
+  return PHASES.length;
+}
+
+// ── JSONBIN ──
+async function loadState(){
+  try {
+    const r = await fetch('https://script.google.com/macros/s/AKfycbyLoFH7UPfWYIMNA7NVQcNV2rnPpP_Ek8Q1gAjnIZMcdTuTnt-o8HXXxcX9EMEXsy5r/exec?api=load', { cache: 'no-store' });
+    if(!r.ok) throw new Error();
+    const d = await r.json();
+    state = d || { c:{}, p:{} };
+    if(!state.c) state.c={};
+    if(!state.p) state.p={};
+    setSyncStatus('ok');
+    lastSyncTime = Date.now();
+  } catch(e){ setSyncStatus('error'); }
+}
+
+async function saveState(){
+  setSyncStatus('syncing');
+  try {
+    await fetch('https://script.google.com/macros/s/AKfycbyLoFH7UPfWYIMNA7NVQcNV2rnPpP_Ek8Q1gAjnIZMcdTuTnt-o8HXXxcX9EMEXsy5r/exec', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(state)
+    });
+    setSyncStatus('ok');
+    lastSyncTime = Date.now();
+  } catch(e){ setSyncStatus('error'); }
+}
+
+function setSyncStatus(s){
+  const dot=document.getElementById('sync-dot');
+  const lbl=document.getElementById('sync-label');
+  const wvs=document.getElementById('wv-sync');
+  if(s==='ok'){ dot.className='sync-dot ok'; lbl.textContent='Synced'; if(wvs) wvs.textContent='Synced ✓'; }
+  else if(s==='syncing'){ dot.className='sync-dot syncing'; lbl.textContent='Syncing...'; if(wvs) wvs.textContent='Syncing...'; }
+  else { dot.className='sync-dot'; lbl.textContent='Sync error'; if(wvs) wvs.textContent='Sync error'; }
+}
+
+function toggleCheck(key){
+  state.c[key] = !state.c[key];
+  // surgical DOM update - just update the clicked item
+  updateCheckItem(key);
+  updateWatchStats();
+  clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(saveState, 800);
+}
+
+function markComplete(idx){
+  state.p[idx] = !state.p[idx];
+  // surgical DOM update - just update the phase card status
+  updatePhaseStatus(idx);
+  updateWatchStats();
+  clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(saveState, 800);
+}
+
+function updateCheckItem(key){
+  // Update all elements with this data-key (phone view)
+  document.querySelectorAll('[data-checkkey="'+key+'"]').forEach(li=>{
+    const checked = !!state.c[key];
+    li.className = checked ? 'checked' : '';
+    const box = li.querySelector('.check-box');
+    const taskText = li.querySelector('.task-text');
+    if(box) box.innerHTML = checked ? '<svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4l3.5 3.5L11 1"/></svg>' : '';
+    if(taskText) taskText.style.textDecoration = checked ? 'line-through' : '';
+  });
+  // Update watch view tasks
+  document.querySelectorAll('[data-watchkey="'+key+'"]').forEach(li=>{
+    const checked = !!state.c[key];
+    li.className = 'wv-task' + (checked ? ' checked' : '');
+    const box = li.querySelector('.wv-check');
+    if(box) box.innerHTML = checked ? '<svg viewBox="0 0 12 9" width="12" height="9"><path d="M1 4l3.5 3.5L11 1" stroke="#0d0d0d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
+  });
+}
+
+function updatePhaseStatus(idx){
+  const card = document.getElementById('phase-card-'+idx);
+  const btn = document.getElementById('mark-btn-'+idx);
+  if(btn){
+    btn.className = state.p[idx] ? 'mark-btn complete' : 'mark-btn';
+    btn.innerHTML = state.p[idx] ? '✓ Phase complete' : 'Mark phase complete';
+  }
+}
+
+function updateWatchStats(){
+  const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
+  const nowSecs=toMins(h,m)*60+s;
+  let totalDone=0, totalLeft=0, phasesDone=0;
+  PHASES.forEach((p,i)=>{
+    const pe=toSecs(...p.end);
+    if(state.p[i]||nowSecs>=pe) phasesDone++;
+    p.buildings.forEach(b=>{
+      b.tasks.forEach((task,ti)=>{
+        const key=i+'-'+b.name.replace(/\s/g,'_')+'-'+ti;
+        if(state.c[key]) totalDone++; else totalLeft++;
+      });
+    });
+  });
+  const sd=document.getElementById('wv-stat-done');
+  const sl=document.getElementById('wv-stat-left');
+  const sp=document.getElementById('wv-stat-phases');
+  if(sd) sd.textContent=totalDone;
+  if(sl) sl.textContent=totalLeft;
+  if(sp) sp.textContent=phasesDone+'/5';
+}
+
+function togglePhase(idx){
+  phaseOpen[idx] = !phaseOpen[idx];
+  const body = document.getElementById('pb-'+idx);
+  const chev = document.getElementById('pc-'+idx);
+  if(body) body.className = 'phase-body'+(phaseOpen[idx]?' open':'');
+  if(chev) chev.className = 'phase-chevron'+(phaseOpen[idx]?' open':'');
+}
+
+// ── RENDER PHONE ──
+function renderPhones(){
+  const container = document.getElementById('phases-container');
+  if(!container) return;
+  const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
+  const nowMins=toMins(h,m), nowSecs=nowMins*60+s;
+  const curIdx=getCurrentPhaseIdx(nowMins);
+
+  container.innerHTML = PHASES.map((phase,idx)=>{
+    const ps=toSecs(...phase.start), pe=toSecs(...phase.end);
+    const isDone = state.p[idx] || nowSecs>=pe;
+    const isCurrent = curIdx===idx;
+    const isFuture = nowSecs<ps;
+
+    let cardClass='phase-card'+(isDone?' done':isCurrent?' active':'');
+    let numClass='phase-num'+(isDone?' done':isCurrent?' active':'');
+    let numContent = isDone ? '✓' : (idx+1);
+
+    let cdText='', cdClass='phase-cd';
+    if(isDone){ cdText='Done'; }
+    else if(isCurrent){ cdText=fmtCountdown(pe-nowSecs); cdClass='phase-cd active'+(pe-nowSecs<0?' overrun':''); }
+    else if(isFuture){ cdText='Up next'; }
+
+    const isOpen = phaseOpen[idx]||false;
+
+    const buildingsHTML = phase.buildings.map(b=>{
+      const tagsStr = b.tags.map(t=>TAG_HTML[t]||'').join('');
+      const tasksHTML = b.tasks.map((task,ti)=>{
+        const key=`${idx}-${b.name.replace(/\s/g,'_')}-${ti}`;
+        const checked=!!state.c[key];
+        return `<li class="${checked?'checked':''}" data-checkkey="${key}" onclick="toggleCheck('${key}')">
+          <span class="check-box">${checked?`<svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4l3.5 3.5L11 1"/></svg>`:''}</span>
+          <span class="task-text" style="text-decoration:${checked?'line-through':''}">${task}</span>
+        </li>`;
+      }).join('');
+      return `<div class="building-block">
+        <div class="building-name">${b.name} <span style="display:flex;gap:4px;flex-wrap:wrap">${tagsStr}</span></div>
+        ${tasksHTML?`<ul class="checklist">${tasksHTML}</ul>`:''}
+      </div>`;
+    }).join('');
+
+    const btnClass='mark-btn'+(state.p[idx]?' complete':'');
+    const btnText=state.p[idx]?'✓ Phase complete':'Mark phase complete';
+
+    return `<div class="${cardClass}" id="phase-card-${idx}">
+      <div class="phase-header" onclick="togglePhase(${idx})">
+        <div class="${numClass}">${numContent}</div>
+        <div class="phase-title-block">
+          <div class="phase-title">${phase.label}</div>
+          <div class="phase-time">${phase.time}</div>
+        </div>
+        <span class="${cdClass}" id="pcd-${idx}">${cdText}</span>
+        <span class="phase-chevron${isOpen?' open':''}" id="pc-${idx}">›</span>
+      </div>
+      <div class="phase-body${isOpen?' open':''}" id="pb-${idx}">
+        ${phase.note?`<div class="phase-note">${phase.note}</div>`:''}
+        ${buildingsHTML}
+        ${phase.buildings.length>0?`<button class="${btnClass}" id="mark-btn-${idx}" onclick="markComplete(${idx})">${btnText}</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── RENDER WATCH ──
+function renderWatch(){
+  const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
+  const nowMins=toMins(h,m), nowSecs=nowMins*60+s;
+  const curIdx=getCurrentPhaseIdx(nowMins);
+
+  const el=id=>document.getElementById(id);
+  if(el('wv-clock')) el('wv-clock').textContent=pad(h)+':'+pad(m)+':'+pad(s);
+
+  // ── HERO ──
+  const isCurrent=curIdx>=0&&curIdx<PHASES.length;
+  const isPreShoot=curIdx<0;
+  const isComplete=curIdx>=PHASES.length;
+
+  if(isCurrent){
+    const cp=PHASES[curIdx];
+    const ps=toSecs(...cp.start), pe=toSecs(...cp.end);
+    const rem=pe-nowSecs;
+    const phaseDur=pe-ps;
+    const phaseElapsed=nowSecs-ps;
+    const phasePct=Math.max(0,Math.min(100,Math.round((phaseElapsed/phaseDur)*100)));
+
+    if(el('wv-badge')){ el('wv-badge').textContent='Active phase'; el('wv-badge').className='wv-badge'; }
+    if(el('wv-phase-name')) el('wv-phase-name').textContent=cp.label;
+    if(el('wv-phase-time')) el('wv-phase-time').textContent=cp.time;
+    if(el('wv-cd')){
+      el('wv-cd').textContent=fmtCountdown(rem);
+      el('wv-cd').className='wv-hero-cd'+(rem<600&&rem>0?' warn':'')+(rem<0?' danger':'');
+    }
+    if(el('wv-cd-label')) el('wv-cd-label').textContent=rem<0?'overrun':'remaining';
+    if(el('wv-phase-prog')) el('wv-phase-prog').style.width=phasePct+'%';
+  } else if(isPreShoot){
+    const ps=toSecs(...PHASES[0].start);
+    const rem=ps-nowSecs;
+    if(el('wv-badge')){ el('wv-badge').textContent='Pre-shoot'; el('wv-badge').className='wv-badge pre-badge'; }
+    if(el('wv-phase-name')) el('wv-phase-name').textContent='Arrive on site';
+    if(el('wv-phase-time')) el('wv-phase-time').textContent='Shoot starts 9:00am';
+    if(el('wv-cd')){ el('wv-cd').textContent=fmtCountdown(rem); el('wv-cd').className='wv-hero-cd'; }
+    if(el('wv-cd-label')) el('wv-cd-label').textContent='until start';
+    if(el('wv-phase-prog')) el('wv-phase-prog').style.width='0%';
+  } else {
+    if(el('wv-badge')){ el('wv-badge').textContent='Complete'; el('wv-badge').className='wv-badge done-badge'; }
+    if(el('wv-phase-name')) el('wv-phase-name').textContent='Shoot complete';
+    if(el('wv-phase-time')) el('wv-phase-time').textContent='Great work today';
+    if(el('wv-cd')){ el('wv-cd').textContent='Done'; el('wv-cd').className='wv-hero-cd ok'; }
+    if(el('wv-cd-label')) el('wv-cd-label').textContent='all phases done';
+    if(el('wv-phase-prog')) el('wv-phase-prog').style.width='100%';
+  }
+
+  // ── STATS ──
+  let totalDone=0, totalLeft=0, phasesDone=0;
+  PHASES.forEach((p,i)=>{
+    const pe=toSecs(...p.end);
+    if(state.p[i]||nowSecs>=pe) phasesDone++;
+    p.buildings.forEach(b=>{
+      b.tasks.forEach((task,ti)=>{
+        const key=`${i}-${b.name.replace(/\s/g,'_')}-${ti}`;
+        if(state.c[key]) totalDone++; else totalLeft++;
+      });
+    });
+  });
+  if(el('wv-stat-done')) el('wv-stat-done').textContent=totalDone;
+  if(el('wv-stat-left')) el('wv-stat-left').textContent=totalLeft;
+  if(el('wv-stat-phases')) el('wv-stat-phases').textContent=phasesDone+'/5';
+
+  // ── SCHEDULE ──
+  const sched=el('wv-schedule');
+  if(sched){
+    sched.innerHTML=PHASES.map((p,i)=>{
+      const pe=toSecs(...p.end);
+      const isDone=state.p[i]||nowSecs>=pe;
+      const isAct=curIdx===i;
+      let rowCls='wv-sched-row'+(isAct?' wv-active-row':isDone?' wv-done-row':'');
+      let dotCls='wv-sched-dot'+(isAct?' active':isDone?' done':'');
+      return `<div class="${rowCls}">
+        <div class="${dotCls}"></div>
+        <div class="wv-sched-name">${p.label}</div>
+        <div class="wv-sched-t">${p.time.split(' – ')[0]}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── ACTIVE TASKS ──
+  const wvTasks=el('wv-tasks');
+  if(wvTasks){
+    const activePhaseIdx = isCurrent ? curIdx : (isPreShoot ? 0 : PHASES.length-1);
+    const cp=PHASES[activePhaseIdx];
+    const allTasks=[];
+    cp.buildings.forEach(b=>{
+      b.tasks.forEach((task,ti)=>{
+        const key=`${activePhaseIdx}-${b.name.replace(/\s/g,'_')}-${ti}`;
+        allTasks.push({key,task,building:b.name,checked:!!state.c[key]});
+      });
+    });
+    const pending=allTasks.filter(t=>!t.checked);
+    const done=allTasks.filter(t=>t.checked);
+    const display=[...pending,...done].slice(0,10);
+    wvTasks.innerHTML=display.map(t=>`
+      <li class="wv-task${t.checked?' checked':''}" data-watchkey="${t.key}" onclick="toggleCheck('${t.key}')">
+        <div class="wv-check">${t.checked?`<svg viewBox="0 0 12 9" width="12" height="9"><path d="M1 4l3.5 3.5L11 1" stroke="#0d0d0d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`:''}</div>
+        <div><div class="wv-task-text">${t.task}</div><div class="wv-task-building">${t.building}</div></div>
+      </li>`).join('');
+  }
+
+  // ── NEXT PHASE ──
+  const nextPhase=isCurrent?PHASES[curIdx+1]:(isPreShoot?PHASES[0]:null);
+  const nc=el('wv-next-card');
+  if(nc){
+    nc.style.display=nextPhase?'flex':'none';
+    if(nextPhase){
+      if(el('wv-next-name')) el('wv-next-name').textContent=nextPhase.label;
+      if(el('wv-next-time')) el('wv-next-time').textContent=nextPhase.time;
+    }
+  }
+}
+
+// ── CLOCKS ──
+function updateClocks(){
+  const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
+  const nowMins=toMins(h,m), nowSecs=nowMins*60+s;
+  const curIdx=getCurrentPhaseIdx(nowMins);
+
+  const lc=document.getElementById('live-clock');
+  if(lc) lc.textContent=pad(h)+':'+pad(m)+':'+pad(s);
+
+  const dayStart=toSecs(9,0), dayEnd=toSecs(17,0);
+  const dayRem=dayEnd-nowSecs;
+  const progPct=Math.max(0,Math.min(100,Math.round(((nowSecs-dayStart)/(dayEnd-dayStart))*100)));
+
+  const dp=document.getElementById('day-progress');
+  if(dp) dp.style.width=progPct+'%';
+
+  const dr=document.getElementById('day-remain');
+  if(dr){
+    dr.textContent=dayRem>0?fmtCountdown(dayRem):'Done';
+    dr.className='clock-val'+(dayRem<3600&&dayRem>0?' warn':dayRem<=0?' ok':'');
+  }
+
+  const pr=document.getElementById('phase-remain');
+  if(pr){
+    if(curIdx>=0&&curIdx<PHASES.length){
+      const rem=toSecs(...PHASES[curIdx].end)-nowSecs;
+      pr.textContent=fmtCountdown(rem);
+      pr.className='clock-val'+(rem<600&&rem>0?' warn':rem<0?' danger':'');
+    } else {
+      pr.textContent=curIdx<0?'Pre-shoot':'Done';
+      pr.className='clock-val ok';
+    }
+  }
+
+  // notify
+  const nb=document.getElementById('notify-bar');
+  const nm=document.getElementById('notify-msg');
+  if(nb&&nm){
+    let show=false, msg='';
+    PHASES.forEach((p,i)=>{
+      if(state.p[i]) return;
+      const pe=toMins(...p.end), diff=pe-nowMins;
+      if(diff===10){ show=true; msg=`10 min left in: ${p.label}`; }
+      if(diff===0){ show=true; msg=`Time's up on: ${p.label} — move on!`; }
+      if(diff<0&&diff>-60){ show=true; msg=`Overrunning phase: ${p.label} (${Math.abs(diff)} min over)`; }
+    });
+    nb.className='notify-bar'+(show?' show':'');
+    if(show) nm.textContent=msg;
+  }
+}
+
+
+function syncFromRemote(){
+  // Update all check items from remote state without re-rendering
+  PHASES.forEach((p,i)=>{
+    p.buildings.forEach(b=>{
+      b.tasks.forEach((task,ti)=>{
+        const key=i+'-'+b.name.replace(/\s/g,'_')+'-'+ti;
+        updateCheckItem(key);
+      });
+    });
+    updatePhaseStatus(i);
+  });
+  updateWatchStats();
+  if(currentView==='watch') renderWatch();
+}
+
+function renderAll(){
+  renderPhones();
+  renderWatch();
+}
+
+// ── VIEW SWITCH ──
+function switchView(v){
+  currentView=v;
+  document.getElementById('phone-view').style.display=v==='phone'?'block':'none';
+  const wv=document.getElementById('watch-view');
+  wv.className=v==='watch'?'active-view':'';
+  document.getElementById('btn-phone').className='view-btn'+(v==='phone'?' active':'');
+  document.getElementById('btn-watch').className='view-btn'+(v==='watch'?' active':'');
+  renderAll();
+}
+
+// ── SETUP ──
+async function startApp(){
+  launchApp();
+}
+
+function launchApp(){
+  document.getElementById('main-app').style.display='block';
+  
+  
+  document.getElementById('sync-badge').style.display='flex';
+  renderAll();
+  updateClocks();
+
+  setInterval(()=>{ updateClocks(); if(currentView==='watch') renderWatch(); }, 1000);
+  setInterval(()=>{ loadState().then(syncFromRemote); }, 5000);
+}
+
+// Auto-load saved bin
+window.addEventListener('load',()=>{
+  loadState().then(()=>launchApp()).catch(()=>launchApp());
+});
+</script>
+</body>
+</html>
