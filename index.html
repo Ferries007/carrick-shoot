@@ -462,9 +462,11 @@ async function loadState(){
 async function saveState(){
   setSyncStatus('syncing');
   try {
+    // Use no-cors for POST to Apps Script (CORS restriction workaround)
     await fetch('https://script.google.com/macros/s/AKfycbyLoFH7UPfWYIMNA7NVQcNV2rnPpP_Ek8Q1gAjnIZMcdTuTnt-o8HXXxcX9EMEXsy5r/exec', {
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      mode:'no-cors',
+      headers:{'Content-Type':'text/plain'},
       body: JSON.stringify(state)
     });
     setSyncStatus('ok');
@@ -567,7 +569,7 @@ function renderPhones(){
 
   container.innerHTML = PHASES.map((phase,idx)=>{
     const ps=toSecs(...phase.start), pe=toSecs(...phase.end);
-    const isDone = state.p[idx] || nowSecs>=pe;
+    const isDone = state.p[idx] || (isShootDay() && nowSecs>=pe);
     const isCurrent = curIdx===idx;
     const isFuture = nowSecs<ps;
 
@@ -737,10 +739,16 @@ function renderWatch(){
 }
 
 // ── CLOCKS ──
+function isShootDay(){
+  const now=new Date();
+  return now.getFullYear()===2026 && now.getMonth()===4 && now.getDate()===27;
+}
+
 function updateClocks(){
   const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
   const nowMins=toMins(h,m), nowSecs=nowMins*60+s;
   const curIdx=getCurrentPhaseIdx(nowMins);
+  const shootDay=isShootDay();
 
   const lc=document.getElementById('live-clock');
   if(lc) lc.textContent=pad(h)+':'+pad(m)+':'+pad(s);
@@ -750,38 +758,48 @@ function updateClocks(){
   const progPct=Math.max(0,Math.min(100,Math.round(((nowSecs-dayStart)/(dayEnd-dayStart))*100)));
 
   const dp=document.getElementById('day-progress');
-  if(dp) dp.style.width=progPct+'%';
+  if(dp) dp.style.width=shootDay?progPct+'%':'0%';
 
   const dr=document.getElementById('day-remain');
   if(dr){
-    dr.textContent=dayRem>0?fmtCountdown(dayRem):'Done';
-    dr.className='clock-val'+(dayRem<3600&&dayRem>0?' warn':dayRem<=0?' ok':'');
+    if(!shootDay){
+      dr.textContent='27 May';
+      dr.className='clock-val';
+    } else {
+      dr.textContent=dayRem>0?fmtCountdown(dayRem):'Shoot done!';
+      dr.className='clock-val'+(dayRem<3600&&dayRem>0?' warn':dayRem<=0?' ok':'');
+    }
   }
 
   const pr=document.getElementById('phase-remain');
   if(pr){
-    if(curIdx>=0&&curIdx<PHASES.length){
+    if(!shootDay){
+      pr.textContent='Tomorrow';
+      pr.className='clock-val ok';
+    } else if(curIdx>=0&&curIdx<PHASES.length){
       const rem=toSecs(...PHASES[curIdx].end)-nowSecs;
       pr.textContent=fmtCountdown(rem);
       pr.className='clock-val'+(rem<600&&rem>0?' warn':rem<0?' danger':'');
     } else {
-      pr.textContent=curIdx<0?'Pre-shoot':'Done';
+      pr.textContent=curIdx<0?'Pre-shoot':'All done!';
       pr.className='clock-val ok';
     }
   }
 
-  // notify
+  // notify - only on shoot day
   const nb=document.getElementById('notify-bar');
   const nm=document.getElementById('notify-msg');
   if(nb&&nm){
     let show=false, msg='';
-    PHASES.forEach((p,i)=>{
-      if(state.p[i]) return;
-      const pe=toMins(...p.end), diff=pe-nowMins;
-      if(diff===10){ show=true; msg=`10 min left in: ${p.label}`; }
-      if(diff===0){ show=true; msg=`Time's up on: ${p.label} — move on!`; }
-      if(diff<0&&diff>-60){ show=true; msg=`Overrunning phase: ${p.label} (${Math.abs(diff)} min over)`; }
-    });
+    if(shootDay){
+      PHASES.forEach((p,i)=>{
+        if(state.p[i]) return;
+        const pe=toMins(...p.end), diff=pe-nowMins;
+        if(diff===10){ show=true; msg=`10 min left in: ${p.label}`; }
+        if(diff===0){ show=true; msg=`Time's up on: ${p.label} — move on!`; }
+        if(diff<0&&diff>-60){ show=true; msg=`Overrunning phase: ${p.label} (${Math.abs(diff)} min over)`; }
+      });
+    }
     nb.className='notify-bar'+(show?' show':'');
     if(show) nm.textContent=msg;
   }
