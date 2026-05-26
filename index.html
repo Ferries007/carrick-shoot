@@ -485,8 +485,11 @@ function setSyncStatus(s){
 
 function toggleCheck(key){
   state.c[key] = !state.c[key];
-  // surgical DOM update - just update the clicked item
+  // update phone view item surgically
   updateCheckItem(key);
+  // re-render watch task list so checked items move to bottom
+  if(currentView==='watch') renderWatchTasks();
+  // update both stat displays
   updateWatchStats();
   clearTimeout(syncTimeout);
   syncTimeout = setTimeout(saveState, 800);
@@ -623,77 +626,78 @@ function renderPhones(){
 }
 
 // ── RENDER WATCH ──
-function renderWatch(){
+function renderWatchTasks(){
   const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
   const nowMins=toMins(h,m), nowSecs=nowMins*60+s;
   const curIdx=getCurrentPhaseIdx(nowMins);
-
-  const el=id=>document.getElementById(id);
-  if(el('wv-clock')) el('wv-clock').textContent=pad(h)+':'+pad(m)+':'+pad(s);
-
-  // ── HERO ──
   const isCurrent=curIdx>=0&&curIdx<PHASES.length;
   const isPreShoot=curIdx<0;
-  const isComplete=curIdx>=PHASES.length;
+  const el=id=>document.getElementById(id);
+  const wvTasks=el('wv-tasks');
+  if(!wvTasks) return;
+  const activePhaseIdx = isCurrent ? curIdx : (isPreShoot ? 0 : PHASES.length-1);
+  const cp=PHASES[activePhaseIdx];
+  const allTasks=[];
+  cp.buildings.forEach(b=>{
+    b.tasks.forEach((task,ti)=>{
+      const key=`${activePhaseIdx}-${b.name.replace(/\s/g,'_')}-${ti}`;
+      allTasks.push({key,task,building:b.name,checked:!!state.c[key]});
+    });
+  });
+  const pending=allTasks.filter(t=>!t.checked);
+  const done=allTasks.filter(t=>t.checked);
+  const display=[...pending,...done].slice(0,10);
+  wvTasks.innerHTML=display.map(t=>`
+    <li class="wv-task${t.checked?' checked':''}" data-watchkey="${t.key}" onclick="toggleCheck('${t.key}')">
+      <div class="wv-check">${t.checked?`<svg viewBox="0 0 12 9" width="12" height="9"><path d="M1 4l3.5 3.5L11 1" stroke="#0d0d0d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`:''}</div>
+      <div><div class="wv-task-text">${t.task}</div><div class="wv-task-building">${t.building}</div></div>
+    </li>`).join('');
+}
 
-  if(isCurrent){
+function renderWatchHero(){
+  const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
+  const nowMins=toMins(h,m), nowSecs=nowMins*60+s;
+  const curIdx=getCurrentPhaseIdx(nowMins);
+  const el=id=>document.getElementById(id);
+  const isCurrent=curIdx>=0&&curIdx<PHASES.length;
+  const isPreShoot=curIdx<0;
+  const shootDay=isShootDay();
+
+  if(isCurrent && shootDay){
     const cp=PHASES[curIdx];
     const ps=toSecs(...cp.start), pe=toSecs(...cp.end);
     const rem=pe-nowSecs;
-    const phaseDur=pe-ps;
-    const phaseElapsed=nowSecs-ps;
-    const phasePct=Math.max(0,Math.min(100,Math.round((phaseElapsed/phaseDur)*100)));
-
+    const phasePct=Math.max(0,Math.min(100,Math.round(((nowSecs-ps)/(pe-ps))*100)));
     if(el('wv-badge')){ el('wv-badge').textContent='Active phase'; el('wv-badge').className='wv-badge'; }
     if(el('wv-phase-name')) el('wv-phase-name').textContent=cp.label;
     if(el('wv-phase-time')) el('wv-phase-time').textContent=cp.time;
-    if(el('wv-cd')){
-      el('wv-cd').textContent=fmtCountdown(rem);
-      el('wv-cd').className='wv-hero-cd'+(rem<600&&rem>0?' warn':'')+(rem<0?' danger':'');
-    }
+    if(el('wv-cd')){ el('wv-cd').textContent=fmtCountdown(rem); el('wv-cd').className='wv-hero-cd'+(rem<600&&rem>0?' warn':'')+(rem<0?' danger':''); }
     if(el('wv-cd-label')) el('wv-cd-label').textContent=rem<0?'overrun':'remaining';
     if(el('wv-phase-prog')) el('wv-phase-prog').style.width=phasePct+'%';
-  } else if(isPreShoot){
-    const ps=toSecs(...PHASES[0].start);
-    const rem=ps-nowSecs;
-    if(el('wv-badge')){ el('wv-badge').textContent='Pre-shoot'; el('wv-badge').className='wv-badge pre-badge'; }
+  } else if(!shootDay || isPreShoot){
+    const rem = !shootDay ? 0 : toSecs(...PHASES[0].start)-nowSecs;
+    if(el('wv-badge')){ el('wv-badge').textContent=shootDay?'Pre-shoot':'Shoot day: 27 May'; el('wv-badge').className='wv-badge pre-badge'; }
     if(el('wv-phase-name')) el('wv-phase-name').textContent='Arrive on site';
     if(el('wv-phase-time')) el('wv-phase-time').textContent='Shoot starts 9:00am';
-    if(el('wv-cd')){ el('wv-cd').textContent=fmtCountdown(rem); el('wv-cd').className='wv-hero-cd'; }
-    if(el('wv-cd-label')) el('wv-cd-label').textContent='until start';
+    if(el('wv-cd')){ el('wv-cd').textContent=shootDay?fmtCountdown(rem):'27 May'; el('wv-cd').className='wv-hero-cd'; }
+    if(el('wv-cd-label')) el('wv-cd-label').textContent=shootDay?'until start':'';
     if(el('wv-phase-prog')) el('wv-phase-prog').style.width='0%';
   } else {
     if(el('wv-badge')){ el('wv-badge').textContent='Complete'; el('wv-badge').className='wv-badge done-badge'; }
     if(el('wv-phase-name')) el('wv-phase-name').textContent='Shoot complete';
-    if(el('wv-phase-time')) el('wv-phase-time').textContent='Great work today';
+    if(el('wv-phase-time')) el('wv-phase-time').textContent='Great work today!';
     if(el('wv-cd')){ el('wv-cd').textContent='Done'; el('wv-cd').className='wv-hero-cd ok'; }
     if(el('wv-cd-label')) el('wv-cd-label').textContent='all phases done';
     if(el('wv-phase-prog')) el('wv-phase-prog').style.width='100%';
   }
 
-  // ── STATS ──
-  let totalDone=0, totalLeft=0, phasesDone=0;
-  PHASES.forEach((p,i)=>{
-    const pe=toSecs(...p.end);
-    if(state.p[i]||nowSecs>=pe) phasesDone++;
-    p.buildings.forEach(b=>{
-      b.tasks.forEach((task,ti)=>{
-        const key=`${i}-${b.name.replace(/\s/g,'_')}-${ti}`;
-        if(state.c[key]) totalDone++; else totalLeft++;
-      });
-    });
-  });
-  if(el('wv-stat-done')) el('wv-stat-done').textContent=totalDone;
-  if(el('wv-stat-left')) el('wv-stat-left').textContent=totalLeft;
-  if(el('wv-stat-phases')) el('wv-stat-phases').textContent=phasesDone+'/5';
-
-  // ── SCHEDULE ──
+  // schedule
   const sched=el('wv-schedule');
   if(sched){
     sched.innerHTML=PHASES.map((p,i)=>{
       const pe=toSecs(...p.end);
-      const isDone=state.p[i]||nowSecs>=pe;
-      const isAct=curIdx===i;
+      const isDone=state.p[i]||(isShootDay()&&nowSecs>=pe);
+      const isAct=curIdx===i&&shootDay;
       let rowCls='wv-sched-row'+(isAct?' wv-active-row':isDone?' wv-done-row':'');
       let dotCls='wv-sched-dot'+(isAct?' active':isDone?' done':'');
       return `<div class="${rowCls}">
@@ -704,30 +708,8 @@ function renderWatch(){
     }).join('');
   }
 
-  // ── ACTIVE TASKS ──
-  const wvTasks=el('wv-tasks');
-  if(wvTasks){
-    const activePhaseIdx = isCurrent ? curIdx : (isPreShoot ? 0 : PHASES.length-1);
-    const cp=PHASES[activePhaseIdx];
-    const allTasks=[];
-    cp.buildings.forEach(b=>{
-      b.tasks.forEach((task,ti)=>{
-        const key=`${activePhaseIdx}-${b.name.replace(/\s/g,'_')}-${ti}`;
-        allTasks.push({key,task,building:b.name,checked:!!state.c[key]});
-      });
-    });
-    const pending=allTasks.filter(t=>!t.checked);
-    const done=allTasks.filter(t=>t.checked);
-    const display=[...pending,...done].slice(0,10);
-    wvTasks.innerHTML=display.map(t=>`
-      <li class="wv-task${t.checked?' checked':''}" data-watchkey="${t.key}" onclick="toggleCheck('${t.key}')">
-        <div class="wv-check">${t.checked?`<svg viewBox="0 0 12 9" width="12" height="9"><path d="M1 4l3.5 3.5L11 1" stroke="#0d0d0d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`:''}</div>
-        <div><div class="wv-task-text">${t.task}</div><div class="wv-task-building">${t.building}</div></div>
-      </li>`).join('');
-  }
-
-  // ── NEXT PHASE ──
-  const nextPhase=isCurrent?PHASES[curIdx+1]:(isPreShoot?PHASES[0]:null);
+  // next phase
+  const nextPhase=isCurrent&&shootDay?PHASES[curIdx+1]:(isPreShoot||!shootDay?PHASES[0]:null);
   const nc=el('wv-next-card');
   if(nc){
     nc.style.display=nextPhase?'flex':'none';
@@ -736,6 +718,15 @@ function renderWatch(){
       if(el('wv-next-time')) el('wv-next-time').textContent=nextPhase.time;
     }
   }
+}
+
+function renderWatch(){
+  const now=new Date(), h=now.getHours(), m=now.getMinutes(), s=now.getSeconds();
+  const el=id=>document.getElementById(id);
+  if(el('wv-clock')) el('wv-clock').textContent=pad(h)+':'+pad(m)+':'+pad(s);
+  renderWatchHero();
+  updateWatchStats();
+  renderWatchTasks();
 }
 
 // ── CLOCKS ──
@@ -807,7 +798,7 @@ function updateClocks(){
 
 
 function syncFromRemote(){
-  // Update all check items from remote state without re-rendering
+  // Always update all phone checklist items surgically
   PHASES.forEach((p,i)=>{
     p.buildings.forEach(b=>{
       b.tasks.forEach((task,ti)=>{
@@ -818,7 +809,9 @@ function syncFromRemote(){
     updatePhaseStatus(i);
   });
   updateWatchStats();
-  if(currentView==='watch') renderWatch();
+  // Always re-render watch task list to reflect latest state
+  renderWatchTasks();
+  if(currentView==='watch') renderWatchHero();
 }
 
 function renderAll(){
@@ -851,7 +844,7 @@ function launchApp(){
   updateClocks();
 
   setInterval(()=>{ updateClocks(); if(currentView==='watch') renderWatch(); }, 1000);
-  setInterval(()=>{ loadState().then(syncFromRemote); }, 5000);
+  setInterval(()=>{ loadState().then(syncFromRemote); }, 2000);
 }
 
 // Auto-load saved bin
